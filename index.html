@@ -80,6 +80,12 @@ nav.bar{position:fixed}
 .bar button.hot{color:var(--a)}
 .bar.press .lens{transition:translate .1s,width .1s,scale .35s cubic-bezier(.3,2,.5,1),opacity .15s}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style><style>
+#artbg{position:fixed;inset:-60px;z-index:-1;filter:blur(45px) brightness(.65) saturate(1.5);opacity:0;transition:opacity .6s,background .6s;pointer-events:none}.home #artbg{opacity:1}
+.home #now{background:#ffffff14}
+#now .r,#mini button,nav,#mini,#island{box-shadow:inset 0 1px 2px #fff,inset 0 -2px 6px #ffffff55,inset 7px 0 10px #7dd3fc45,inset -7px 0 10px #f9a8d445,0 8px 22px var(--sh)}
+#now .r,#mini button{backdrop-filter:blur(10px) saturate(2);background:linear-gradient(160deg,#ffffff55,#ffffff0a 45%,#ffffff30);border:1px solid var(--edge);border-radius:50%;transition:scale .4s cubic-bezier(.3,2,.5,1)}
+#mini button{width:46px;height:46px}#mini button:active,#now .r:active{scale:.82}
 </style></head><body>
 <main>
 <header><h1 id="h">Playlist</h1><div><button class="r g" id="add" aria-label="Add songs">＋</button> <button class="r g" id="more" aria-label="Settings">⋯</button></div></header>
@@ -100,7 +106,7 @@ nav.bar{position:fixed}
 const $=s=>document.querySelector(s),au=$('#au');
 let songs=[['Yavash Yavash','Nahid',253],['Ba Man Miraghsi','Tohi, Sami Beigi',169],['Malemo (slowed)','Zericxxn',106],['Midnight Bridge','Demo',201],['Violet Sky','Demo',188],['Glass Rain','Demo',224]].map((s,i)=>({id:i,t:s[0],a:s[1],d:s[2],h:250+i*23}));
 let cur=songs[0],playing=false,pos=0,view='Playlist',sort=0,shuf=false,rep=false,held=false;
-const fmt=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0'),grad=h=>`linear-gradient(140deg,hsl(${h} 75% 65%),hsl(${h+60} 70% 42%))`;
+let fmt=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0'),grad=h=>`linear-gradient(140deg,hsl(${h} 75% 65%),hsl(${h+60} 70% 42%))`;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t.x);t.x=setTimeout(()=>t.classList.remove('show'),2200)}
 function visible(){const q=$('#search').value.toLowerCase();let l=songs.filter(s=>!s.hid&&!s.gone&&(view!='Favorites'||s.fav)&&(view!='Search'||(s.t+s.a).toLowerCase().includes(q)));
 if(view=='Recent')l.reverse();if(sort)l.sort((a,b)=>sort==1?a.t.localeCompare(b.t):a.d-b.d);return l}
@@ -159,7 +165,7 @@ else{move(m,`translateX(${dir*(big?70:30)}px)`,450);[...$('#list').children].sli
 $('#search').oninput=render;
 /* liquid lens: only on the bars; icons stay still */
 const mb=$('#mini').querySelectorAll('button');mb[0].onclick=()=>play(!playing);mb[1].onclick=()=>step(1);
-document.querySelectorAll('.bar').forEach(bar=>{const lens=document.createElement('span');lens.className='lens';bar.append(lens);
+document.querySelectorAll('.bar:not(#mini)').forEach(bar=>{const lens=document.createElement('span');lens.className='lens';bar.append(lens);
 const btns=[...bar.querySelectorAll('button')];let down=false;
 const near=x=>btns.reduce((m,b)=>{const d=n=>{const r=n.getBoundingClientRect();return Math.abs(x-r.left-r.width/2)};return d(b)<d(m)?b:m});
 let stuck;const place=(b,x)=>{const r=bar.getBoundingClientRect(),w=b.offsetWidth,c=b.offsetLeft+w/2,d=x==null?0:Math.max(-w/2,Math.min(w/2,x-r.left-c)),wide=w+Math.abs(d)*.7;
@@ -176,4 +182,26 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b));
 $('#pill').onclick=()=>$('#file').click();$('#dots').onclick=()=>songMenu(cur,true);
 $('#full').onclick=()=>{const d=document;d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.().catch(()=>toast('Full screen is not available here'))};
 load(cur,false);tab($('nav button'));
+</script><div id="artbg"></div><script>
+if(window.N){
+const g0=h=>`linear-gradient(140deg,hsl(${h%360} 75% 65%),hsl(${(h+60)%360} 70% 42%))`;
+grad=h=>`url(https://art.local/${h}) center/cover,${g0(+h)}`;
+let quiet=false,saved={};try{saved=JSON.parse(localStorage.flags||'{}')}catch(e){}
+const load0=load,play0=play,render0=render;
+render=()=>{render0();try{localStorage.flags=JSON.stringify(Object.fromEntries(songs.map(s=>[s.id,[s.fav,s.hid,s.gone]])))}catch(e){}};
+const queue=()=>{let l=visible();if(!l.includes(cur))l=songs;return[JSON.stringify(l.map(s=>s.id)),l.indexOf(cur)]};
+play=v=>{if(!cur)return;play0(v);if(quiet)return;if(!v)N.pause();else if(N.current()===cur.id)N.resume();else N.play(...queue())};
+load=(s,go)=>{load0(s,go);$('#art').textContent='';$('#artbg').style.background=grad(s.h)};
+tick=()=>{if(!cur)return;$('#seek').value=cur.d?pos/cur.d*100:0;$('#seek').style.setProperty('--p',$('#seek').value+'%');$('#t1').textContent=fmt(pos);$('#t2').textContent='-'+fmt(Math.max(0,cur.d-pos))};
+$('#seek').oninput=e=>{pos=e.target.value/100*cur.d;N.seek(pos|0);tick()};
+let held=0;const vol=$('#vol'),showVol=v=>{vol.value=v;vol.style.setProperty('--p',v+'%')};
+vol.oninput=e=>{held=Date.now();N.setVolume(+e.target.value);showVol(e.target.value)};
+const mode=()=>N.mode(shuf,rep);for(const id of['#shuf','#rep']){const f=$(id).onclick;$(id).onclick=e=>{f({target:$(id)});mode()}}
+window.scan=()=>{const l=JSON.parse(N.songs());songs=l.map(s=>{const f=saved[s.id]||[];return{...s,h:s.id,url:'n',fav:f[0],hid:f[1],gone:f[2]}});
+if(!songs.length){render();return}const id=N.current();quiet=true;load(songs.find(s=>s.id===id)||songs[0],false);play(N.playing());quiet=false};
+$('#pill').onclick=$('#add').onclick=()=>{scan();toast(songs.length+' آهنگ')};
+setInterval(()=>{if(!cur)return;const id=N.current();if(id>=0){const s=songs.find(x=>x.id===id);quiet=true;if(s&&s!==cur)load(s,false);if(s){pos=N.position();if(playing!==N.playing())play(N.playing())}quiet=false;tick()}if(Date.now()-held>800)showVol(N.volume())},400);
+scan();
+}
+$('#mini').onclick=e=>{if(!e.target.closest('button'))tab($('nav button'))};
 </script></body></html>
